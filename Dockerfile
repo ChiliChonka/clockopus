@@ -9,7 +9,7 @@ COPY frontend/ ./
 RUN npx ng build
 
 # --- Backend: release binary ---
-FROM rust:1.99.1-trixie AS backend
+FROM rust:1.100.0-trixie AS backend
 WORKDIR /src
 COPY backend/Cargo.toml backend/Cargo.lock ./
 # Build the dependencies once with a placeholder, so code changes do not rebuild them.
