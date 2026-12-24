@@ -84,6 +84,15 @@ struct Keys {
     fetched: Option<Instant>,
 }
 
+/// The TLS crypto provider for every outgoing connection (OIDC discovery and keys, PostgreSQL).
+///
+/// aws-lc-rs offers the hybrid post-quantum key exchange X25519MLKEM768 first, so a recorded
+/// session cannot be decrypted later with a quantum computer. ring cannot do that, and rustls
+/// 0.23.48 deprecates it for that reason.
+fn crypto_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::aws_lc_rs::default_provider()
+}
+
 pub struct OidcVerifier {
     issuer: String,
     audience: String,
@@ -93,8 +102,8 @@ pub struct OidcVerifier {
 
 impl OidcVerifier {
     pub fn new(issuer: &str, audience: &str) -> anyhow::Result<Self> {
-        // reqwest is built without a crypto provider; use ring like sqlx (one crypto stack).
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        // reqwest is built without a crypto provider; install the same one sqlx uses.
+        let _ = crypto_provider().install_default();
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(5))
             .build()?;
@@ -351,6 +360,15 @@ mod tests {
     use super::testing::TestIssuer;
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn outgoing_tls_offers_the_hybrid_post_quantum_group_first() {
+        let first = crypto_provider()
+            .kx_groups
+            .first()
+            .map(|group| group.name());
+        assert_eq!(first, Some(rustls::NamedGroup::X25519MLKEM768));
+    }
 
     async fn setup() -> (TestIssuer, OidcVerifier) {
         let idp = TestIssuer::start().await;
