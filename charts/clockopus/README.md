@@ -60,6 +60,7 @@ unsafe:
 | `cnpg.*` | disabled | CloudNativePG cluster; `cnpg.backup.*` adds Barman Cloud backups to S3 |
 | `httpRoute.*` | disabled | Gateway API route; `timeout` default `30s` |
 | `networkPolicy.*` | disabled | Ingress only from the gateway namespace; database only from the app and the operator |
+| `networkPolicy.egress.*` | disabled | Egress of the app: DNS, the CloudNativePG database, and the OIDC issuer — `internetPorts` (443, internet without private ranges) for a public issuer, `extraRules` for one behind an in-cluster gateway. A blocked issuer breaks sign-in |
 | `logLevel` | `info` | `RUST_LOG` |
 | `resources`, `podSecurityContext`, `securityContext` | small, non-root, read-only root fs | Pod settings |
 

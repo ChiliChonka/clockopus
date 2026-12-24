@@ -87,6 +87,19 @@ networkPolicy:
   cnpgOperatorNamespace: cnpg-system
   # Namespace of the metrics scraper, if any (allowed to the database's metrics port).
   metricsNamespace: ""
+  # Egress of the app (off: egress stays open). On: DNS, the CloudNativePG database, and the OIDC
+  # issuer, which the app calls itself for its discovery document and keys:
+  # - a public issuer: internetPorts (internet without private ranges);
+  # - an issuer behind an in-cluster gateway or another namespace: extraRules, e.g.
+  #   - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}}}]
+  #     ports: [{protocol: TCP, port: 10443}]
+  # An external database (cnpg.enabled false) also needs a rule in extraRules.
+  egress:
+    enabled: false
+    dnsNamespace: kube-system
+    internetPorts: [443]
+    privateRanges: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+    extraRules: []
 
 # RUST_LOG filter.
 logLevel: info

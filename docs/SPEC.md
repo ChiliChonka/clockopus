@@ -322,7 +322,8 @@ in whole seconds. Errors: `{"error": "<stable code>", "message": "<for people>"}
   native arm64 runners would be the way).
 - **Chart** `oci://ghcr.io/chilichonka/charts/clockopus` (`charts/clockopus/`, own README):
   Deployment, Service, optional HTTPRoute, optional CloudNativePG cluster with Barman Cloud backup,
-  optional NetworkPolicy, PVC for the YAML backend (kept on uninstall), PDB from two replicas.
+  optional NetworkPolicies (ingress, and egress limited to DNS, database and issuer), PVC for the
+  YAML backend (kept on uninstall), PDB from two replicas.
   Refuses unsafe or broken combinations (`auth none` with a route, `yaml` with more than one
   replica, `oidc` without issuer/client, `postgres` without database).
 - **Release:** tag `v<version>`; the version in the tag, `Chart.yaml` (`version` and
