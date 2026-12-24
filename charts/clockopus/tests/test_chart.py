@@ -34,6 +34,25 @@ def env_of(container):
     return out
 
 
+class EgressVariants(unittest.TestCase):
+    def egress(self, *args):
+        found = [d for d in docs_of(render(*args)) if d["kind"] == "NetworkPolicy"
+                 and d["metadata"]["name"] == "clockopus-app-egress"]
+        return found[0]["spec"]["egress"] if found else None
+
+    def test_off_means_no_policy(self):
+        self.assertIsNone(self.egress("--set", "networkPolicy.egress.enabled=false"))
+        self.assertIsNotNone(self.egress(), "control: the fixture has one")
+
+    def test_issuer_behind_an_in_cluster_gateway(self):
+        extra = '[{"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"gw"}}}],"ports":[{"protocol":"TCP","port":10443}]}]'
+        rules = self.egress("--set-json", "networkPolicy.egress.internetPorts=[]",
+                            "--set-json", f"networkPolicy.egress.extraRules={extra}")
+        self.assertEqual(len(rules), 3, "dns, database, gateway; no internet")
+        self.assertFalse([r for r in rules if "ipBlock" in r["to"][0]])
+        self.assertEqual(rules[2]["ports"], [{"protocol": "TCP", "port": 10443}])
+
+
 class FullInstallation(unittest.TestCase):
     """OIDC + PostgreSQL via CloudNativePG with backup, route and policies (the fixture)."""
 
@@ -111,6 +130,19 @@ class FullInstallation(unittest.TestCase):
         db = self.one("NetworkPolicy", "clockopus-db")
         self.assertEqual(db["spec"]["podSelector"]["matchLabels"]["cnpg.io/cluster"], "clockopus-db")
         self.assertEqual(len(db["spec"]["ingress"]), 2, "app/operator + metrics")
+
+    def test_egress(self):
+        rules = self.one("NetworkPolicy", "clockopus-app-egress")["spec"]
+        self.assertEqual(rules["policyTypes"], ["Egress"])
+        self.assertEqual(rules["podSelector"], self.one("NetworkPolicy", "clockopus-app")["spec"]["podSelector"])
+        dns, db, internet = rules["egress"]
+        self.assertEqual(dns["to"][0]["podSelector"]["matchLabels"], {"k8s-app": "kube-dns"})
+        self.assertEqual(sorted((p["protocol"], p["port"]) for p in dns["ports"]), [("TCP", 53), ("UDP", 53)])
+        self.assertEqual(db["to"][0]["podSelector"]["matchLabels"], {"cnpg.io/cluster": "clockopus-db"})
+        self.assertEqual(db["ports"], [{"protocol": "TCP", "port": 5432}])
+        self.assertEqual(internet["ports"], [{"protocol": "TCP", "port": 443}])
+        self.assertTrue({"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"}
+                        <= set(internet["to"][0]["ipBlock"]["except"]))
 
     def test_no_pvc_with_postgres(self):
         self.assertEqual([d for d in self.docs if d["kind"] == "PersistentVolumeClaim"], [])

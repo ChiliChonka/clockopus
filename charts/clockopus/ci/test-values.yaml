@@ -27,4 +27,6 @@ networkPolicy:
   enabled: true
   gatewayNamespace: example-gateway
   metricsNamespace: example-monitoring
+  egress:
+    enabled: true
 replicaCount: 2
