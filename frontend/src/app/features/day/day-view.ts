@@ -253,10 +253,17 @@ export class DayView {
   onPointerDown(event: PointerEvent, block: Block, edge: 'start' | 'end'): void {
     event.preventDefault();
     event.stopPropagation();
-    (event.target as Element).setPointerCapture?.(event.pointerId);
     const origin = edge === 'start' ? block.startMin : block.endMin;
     this.drag = { block, edge, startY: event.clientY, origin };
     this.preview.set({ id: block.entry.id, edge, minutes: origin });
+    // Capture only keeps the moves coming when the pointer leaves the handle; the timeline listens
+    // too. It throws NotFoundError for a pointer that is no longer active (released before this
+    // ran, or a synthetic event) -- that must not cancel the drag.
+    try {
+      (event.target as Element).setPointerCapture?.(event.pointerId);
+    } catch {
+      // Drag without capture.
+    }
   }
 
   onPointerMove(event: PointerEvent): void {
